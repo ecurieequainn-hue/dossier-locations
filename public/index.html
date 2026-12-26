@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>WeTransfer</title>
+  <link rel="icon" href="https://wetransfer.com/favicon.ico" type="image/x-icon"/>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Biotif:wght@300;400;500;600;700&display=swap');
+
+    /* WeTransfer uses a custom font called "Biotif" — fallback to system sans */
+    :root {
+      --wt-blue:   #1d9bf0;
+      --wt-blue-h: #1a8cd8;
+      --wt-dark:   #1d1d1b;
+      --wt-grey:   #7c7c7c;
+      --wt-light:  #f5f5f3;
+      --wt-border: #e8e8e6;
+      --wt-white:  #ffffff;
+      --panel-w:   400px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      font-family: 'Biotif', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+      overflow: hidden; /* desktop: fixed layout */
+    }
+
+    /* ══════════════════════════════════
+       BACKGROUND — full-bleed artwork
+    ══════════════════════════════════ */
+    .wt-bg {
+      position: fixed;
+      inset: 0;
+      background:
+        linear-gradient(160deg,
+          rgba(0,0,0,0.25) 0%,
+          rgba(0,0,0,0.05) 60%,
+          rgba(0,0,0,0.0) 100%),
+        url('https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1600&q=85&fit=crop')
+        center/cover no-repeat;
+      z-index: 0;
+    }
+    /* animated colour wash — WeTransfer rotates full-bleed artworks */
+    .wt-bg::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        135deg,
+        rgba(120,40,200,0.18) 0%,
+        rgba(30,120,255,0.12) 50%,
+        rgba(255,100,60,0.10) 100%
+      );
+    }
+
+    /* ══════════════════════════════════
+       TOP BAR
+    ══════════════════════════════════ */
+    .wt-topbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 20;
+    }
+    .wt-logo {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .wt-logo svg { display: block; }
+    .wt-logo-text {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.3px;
+    }
+    .wt-topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .wt-btn-ghost {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: rgba(255,255,255,0.90);
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 6px;
+      padding: 7px 14px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.18s;
+      backdrop-filter: blur(6px);
+    }
+    .wt-btn-ghost:hover { background: rgba(255,255,255,0.22); }
+    .wt-btn-solid {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--wt-dark);
+      background: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.18s, transform 0.12s;
+    }
+    .wt-btn-solid:hover { background: #efefef; transform: translateY(-1px); }
+
+    /* ══════════════════════════════════
+       RIGHT PANEL — the download card
+    ══════════════════════════════════ */
+    .wt-panel {
+      position: fixed;
+      top: 0; right: 0;
+      width: var(--panel-w);
+      height: 100%;
+      background: var(--wt-white);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      box-shadow: -4px 0 40px rgba(0,0,0,0.18);
+    }
+
+    /* inner scroll container */
+    .wt-panel-inner {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 72px 32px 32px;
+    }
+
+    /* sender */
+    .wt-from {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .wt-avatar {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(135deg, #6c3ce1, #1d9bf0);
+      text-transform: uppercase;
+    }
+    .wt-from-info {}
+    .wt-from-label {
+      font-size: 0.7rem;
+      color: var(--wt-grey);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 1px;
+    }
+    .wt-from-name {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--wt-dark);
+    }
+
+    /* divider */
+    .wt-divider {
+      height: 1px;
+      background: var(--wt-border);
+      margin-bottom: 24px;
+    }
+
+    /* transfer title */
+    .wt-transfer-title {
+      font-size: 1.22rem;
+      font-weight: 700;
+      color: var(--wt-dark);
+      margin-bottom: 4px;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+    .wt-transfer-sub {
+      font-size: 0.8rem;
+      color: var(--wt-grey);
+      margin-bottom: 24px;
+    }
+
+    /* message bubble */
+    .wt-message {
+      background: var(--wt-light);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 0.85rem;
+      color: #3a3a38;
+      line-height: 1.55;
+      margin-bottom: 24px;
+    }
+
+    /* files list */
+    .wt-files {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      margin-bottom: 28px;
+      border: 1px solid var(--wt-border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .wt-file-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 14px;
+      background: var(--wt-white);
+      border-bottom: 1px solid var(--wt-border);
+      transition: background 0.15s;
+    }
+    .wt-file-item:last-child { border-bottom: none; }
+    .wt-file-item:hover { background: var(--wt-light); }
+    .wt-file-thumb {
+      width: 38px; height: 44px;
+      flex-shrink: 0;
+      background: var(--wt-light);
+      border: 1px solid var(--wt-border);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.58rem;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      position: relative;
+      overflow: hidden;
+    }
+    .wt-file-thumb::before {
+      content: '';
+      position: absolute;
+      top: 0; right: 0;
+      border-style: solid;
+      border-width: 0 8px 8px 0;
+      border-color: transparent var(--wt-border) transparent transparent;
+    }
+    .wt-file-thumb.pdf  { color: #e53935; }
+    .wt-file-thumb.zip  { color: #fb8c00; }
+    .wt-file-thumb.mp4  { color: #8e24aa; }
+    .wt-file-thumb.png  { color: #43a047; }
+    .wt-file-thumb.doc  { color: #1565c0; }
+    .wt-file-details { flex: 1; min-width: 0; }
+    .wt-file-name {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--wt-dark);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wt-file-size {
+      font-size: 0.72rem;
+      color: var(--wt-grey);
+      margin-top: 1px;
+    }
+
+    /* summary row */
+    .wt-summary {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      font-size: 0.76rem;
+      color: var(--wt-grey);
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .wt-dot { width: 3px; height: 3px; border-radius: 50%; background: var(--wt-grey); }
+
+    /* expiry bar */
+    .wt-expiry {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      color: var(--wt-grey);
+      margin-bottom: 24px;
+    }
+    .wt-expiry-track {
+      flex: 1;
+      height: 3px;
+      background: var(--wt-border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .wt-expiry-fill {
+      height: 100%;
+      width: 72%;
+      background: linear-gradient(90deg, #1d9bf0, #6c3ce1);
+      border-radius: 99px;
+    }
+
+    /* ── DOWNLOAD BUTTON ── */
+    .wt-download-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 14px 20px;
+      background: var(--wt-blue);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.18s, transform 0.12s, box-shadow 0.18s;
+      box-shadow: 0 2px 12px rgba(29,155,240,0.38);
+      margin-bottom: 12px;
+    }
+    .wt-download-btn:hover {
+      background: var(--wt-blue-h);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 20px rgba(29,155,240,0.45);
+    }
+    .wt-download-btn:active { transform: scale(0.99); }
+    .wt-download-btn svg { flex-shrink: 0; }
+
+    /* "Send your own" link */
+    .wt-send-own {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--wt-grey);
+      margin-bottom: 32px;
+    }
+    .wt-send-own a {
+      color: var(--wt-blue);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .wt-send-own a:hover { text-decoration: underline; }
+
+    /* footer inside panel */
+    .wt-panel-footer {
+      border-top: 1px solid var(--wt-border);
+      padding-top: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+    }
+    .wt-panel-footer a {
+      font-size: 0.7rem;
+      color: var(--wt-grey);
+      text-decoration: none;
+      transition: color 0.15s;
+    }
+    .wt-panel-footer a:hover { color: var(--wt-dark); }
+
+    /* ══════════════════════════════════
+       BOTTOM LEFT CREDIT (artwork)
+    ══════════════════════════════════ */
+    .wt-artwork-credit {
+      position: fixed;
+      bottom: 20px;
+      left: 24px;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: rgba(255,255,255,0.75);
+      font-size: 0.72rem;
+      font-weight: 500;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.4);
+    }
+    .wt-artwork-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.7);
+    }
+
+    /* ══════════════════════════════════
+       PROGRESS OVERLAY
+    ══════════════════════════════════ */
+    .wt-progress-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(255,255,255,0.96);
+      backdrop-filter: blur(4px);
+      align-items: center;
+      justify-content: center;
+    }
+    .wt-progress-overlay.show { display: flex; }
+    .wt-progress-card {
+      width: 320px;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 16px 64px rgba(0,0,0,0.14);
+      padding: 40px 36px;
+      text-align: center;
+    }
+    .wt-progress-icon {
+      width: 56px; height: 56px;
+      border-radius: 50%;
+      background: #e8f4fd;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 20px;
+    }
+    .wt-progress-card h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--wt-dark);
+    }
+    .wt-progress-card p {
+      font-size: 0.8rem;
+      color: var(--wt-grey);
+      margin-bottom: 24px;
+    }
+    .wt-bar-track {
+      height: 4px;
+      background: var(--wt-border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .wt-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--wt-blue);
+      border-radius: 99px;
+      transition: width 0.12s linear;
+    }
+    .wt-bar-pct {
+      font-size: 0.75rem;
+      color: var(--wt-grey);
+      margin-top: 10px;
+    }
+
+    /* ══════════════════════════════════
+       MOBILE — stack panel below bg
+    ══════════════════════════════════ */
+    @media (max-width: 700px) {
+      html, body { overflow: auto; }
+      .wt-bg {
+        position: relative;
+        height: 240px;
+      }
+      .wt-topbar { position: absolute; }
+      .wt-panel {
+        position: relative;
+        width: 100%;
+        height: auto;
+        box-shadow: none;
+      }
+      .wt-panel-inner { padding: 28px 20px 24px; }
+      .wt-artwork-credit { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- BACKGROUND -->
+<div class="wt-bg"></div>
+
+<!-- TOP BAR -->
+<div class="wt-topbar">
+  <!-- WeTransfer logo (wordmark) -->
+  <a class="wt-logo" href="#">
+    <!-- WeTransfer official icon (simple-icons) + wordmark -->
+    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="white" style="flex-shrink:0">
+      <path d="M13.855 11.891c0-3.382 2.4-5.4 5.51-5.4C22.145 6.491 24 7.91 24 9.873c0 1.855-1.582 3.055-3.328 3.055-.982 0-1.69-.164-2.182-.546-.163-.164-.272-.109-.272.055 0 .709.272 1.254.709 1.745.382.382 1.09.655 1.745.655.71 0 1.31-.164 1.855-.437.545-.272.982-.163 1.254.273.328.49-.109 1.145-.49 1.582-.71.763-2.073 1.309-3.819 1.309-3.545-.11-5.618-2.51-5.618-5.673zm-7.254 2.237c.327 0 .545.163.763.545l.982 1.582c.382.6.709 1.036 1.418 1.036.71 0 1.091-.273 1.418-1.09a21.11 21.11 0 001.31-3.873c.49-1.855.709-2.946.709-3.873s-.273-1.473-1.31-1.637c-1.363-.272-3.272-.381-5.29-.381-2.019 0-3.928.109-5.291.327C.273 6.982 0 7.528 0 8.454c0 .928.219 2.019.655 3.874a28.714 28.714 0 001.31 3.872c.381.818.708 1.091 1.417 1.091.71 0 1.037-.436 1.419-1.036l.981-1.582c.273-.327.491-.545.819-.545z"/>
+    </svg>
+    <span class="wt-logo-text">WeTransfer</span>
+  </a>
+  <div class="wt-topbar-right">
+    <a class="wt-btn-ghost" href="#">Se connecter</a>
+    <a class="wt-btn-solid" href="#">S'inscrire</a>
+  </div>
+</div>
+
+<!-- ARTWORK CREDIT -->
+<div class="wt-artwork-credit">
+  <div class="wt-artwork-dot"></div>
+  <span>Photo par <strong>Thomas Haas</strong> · Unsplash</span>
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="wt-panel">
+  <div class="wt-panel-inner">
+
+    <!-- From -->
+    <div class="wt-from">
+      <div class="wt-avatar">JD</div>
+      <div class="wt-from-info">
+        <div class="wt-from-label">De</div>
+        <div class="wt-from-name"></div>
+      </div>
+    </div>
+
+    <div class="wt-divider"></div>
+
+    <!-- Transfer name -->
+    <div class="wt-transfer-title">Dossier Locatif</div>
+    <div class="wt-transfer-sub"></div>
+
+    <!-- Message -->
+    <div class="wt-message">
+      Bonjour, voici mon dossier complet locatif . N'hésite pas si tu as des questions !
+    </div>
+
+    <!-- File list -->
+    <div class="wt-files">
+      <div class="wt-file-item">
+        <div class="wt-file-thumb pdf">PDF</div>
+        <div class="wt-file-details">
+          <div class="wt-file-name">CNI.pdf</div>
+          <div class="wt-file-size">4,2 Mo</div>
+        </div>
+      </div>
+      <div class="wt-file-item">
+        <div class="wt-file-thumb zip">PDF</div>
+        <div class="wt-file-details">
+          <div class="wt-file-name">fiche de paie complet</div>
+          <div class="wt-file-size">1.8 Mo</div>
+        </div>
+      </div>
+      <div class="wt-file-item">
+        <div class="wt-file-thumb mp4">PDF</div>
+        <div class="wt-file-details">
+          <div class="wt-file-name">contrat de travail</div>
+          <div class="wt-file-size">2.4 Mo</div>
+        </div>
+      </div>
+      <div class="wt-file-item">
+        <div class="wt-file-thumb png">PDF</div>
+        <div class="wt-file-details">
+          <div class="wt-file-name">Avis d'imposition</div>
+          <div class="wt-file-size">1,4 Mo</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="wt-summary">
+      <span>4 fichiers</span>
+      <div class="wt-dot"></div>
+      <span></span>
+      <div class="wt-dot"></div>
+      <span></span>
+    </div>
+
+    <!-- Expiry bar -->
+    <div class="wt-expiry">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      <span>6 jours restants</span>
+      <div class="wt-expiry-track"><div class="wt-expiry-fill"></div></div>
+    </div>
+
+    <!-- Download button -->
+    <a class="wt-download-btn" href="#" id="dlBtn">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7 10l5 5 5-5"/><path d="M3 20h18"/></svg>
+      Télécharger
+    </a>
+
+    <div class="wt-send-own">
+      Vous aussi, <a href="#">envoyez des fichiers gratuitement</a>
+    </div>
+
+    <!-- Panel footer -->
+    <div class="wt-panel-footer">
+      <a href="#">À propos</a>
+      <a href="#">Aide</a>
+      <a href="#">Confidentialité</a>
+      <a href="#">Conditions</a>
+      <a href="#">Cookies</a>
+    </div>
+
+  </div>
+</div>
+
+<!-- PROGRESS OVERLAY -->
+<div class="wt-progress-overlay" id="progressOverlay">
+  <div class="wt-progress-card">
+    <div class="wt-progress-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1d9bf0" stroke-width="2.2" stroke-linecap="round"><path d="M12 15V3"/><path d="M7 10l5 5 5-5"/><path d="M3 20h18"/></svg>
+    </div>
+    <h3>Téléchargement en cours</h3>
+    <p id="progressFileName">Préparation des fichiers…</p>
+    <div class="wt-bar-track">
+      <div class="wt-bar-fill" id="barFill"></div>
+    </div>
+    <div class="wt-bar-pct" id="barPct">0 %</div>
+  </div>
+</div>
+
+<script>
+  document.getElementById('dlBtn').addEventListener('click', function(e) {
+    e.preventDefault();
+    const overlay = document.getElementById('progressOverlay');
+    const fill    = document.getElementById('barFill');
+    const pct     = document.getElementById('barPct');
+    const fname   = document.getElementById('progressFileName');
+
+    const steps = [
+      { at: 10,  label: 'Compression des fichiers…' },
+      { at: 35,  label: 'Chiffrement TLS…' },
+      { at: 60,  label: 'Transfert en cours…' },
+      { at: 85,  label: 'Finalisation…' },
+      { at: 100, label: 'Terminé !' },
+    ];
+
+    overlay.classList.add('show');
+    let progress = 0;
+
+    const iv = setInterval(() => {
+      progress += Math.random() * 8 + 3;
+      if (progress >= 100) {
+        progress = 100;
+        clearInterval(iv);
+        fill.style.width = '100%';
+        pct.textContent  = '100 %';
+        fname.textContent = 'Terminé !';
+        setTimeout(() => { window.location.href = 'index2.html'; }, 800);
+      } else {
+        fill.style.width = progress + '%';
+        pct.textContent  = Math.floor(progress) + ' %';
+        const step = steps.find(s => progress < s.at);
+        if (step) fname.textContent = step.label;
+      }
+    }, 140);
+  });
+</script>
+</body>
+</html>
